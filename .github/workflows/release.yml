@@ -28,11 +28,11 @@ jobs:
       version: ${{ steps.vars.outputs.version }}
       tarball: ${{ steps.vars.outputs.tarball }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - name: Read version
@@ -60,7 +60,7 @@ jobs:
           npm pack
           tar -tzf '${{ steps.vars.outputs.tarball }}'
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package
           path: ${{ steps.vars.outputs.tarball }}
@@ -86,7 +86,7 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: steps.check.outputs.exists == 'false'
         with:
           name: package
