@@ -1,0 +1,24 @@
+{
+  "name": "aksharam-piper-engine",
+  "version": "0.1.0",
+  "description": "Piper text-to-speech (espeak-ng + ONNX Runtime) running in a Web Worker, as plain files a web app can serve",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "prepare": "node build.mjs"
+  },
+  "dependencies": {
+    "@diffusionstudio/piper-wasm": "1.0.0",
+    "onnxruntime-web": "1.31.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
