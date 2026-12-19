@@ -16,6 +16,17 @@ npm run build    # writes dist/
 
 `dist/` holds `piper-worker.js` plus the WASM and data files it loads from its own folder.
 
+## Release
+
+Bump `version` in `package.json` and push to `main`. The [Release workflow](.github/workflows/release.yml)
+builds the engine, packs it, and publishes a GitHub release `v<version>` with the package
+(`aksharam-piper-engine-<version>.tgz`) attached. Pushes that keep the version only build and check.
+Apps install the release package by URL:
+
+```sh
+npm install https://github.com/ravinextws/aksharam-piper-engine/releases/download/v<version>/aksharam-piper-engine-<version>.tgz
+```
+
 ## Use
 
 Install voices into the page's origin-private file system (OPFS), in a folder named

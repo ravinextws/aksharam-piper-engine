@@ -1,0 +1,107 @@
+name: Release
+
+# Build the engine in CI and publish it as a GitHub release: tag v<version> plus the
+# npm package (.tgz) with a ready-built dist/. Apps install that .tgz by URL, so they
+# need no git and no build tooling for the engine.
+#
+# Every push to main builds and checks the package. A release is published only when
+# package.json has a version that has no release yet: to release, bump "version" in
+# package.json and push. Then point the app at the new .tgz URL.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Never run two releases at once; let a running one finish.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.vars.outputs.version }}
+      tarball: ${{ steps.vars.outputs.tarball }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Read version
+        id: vars
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tarball=aksharam-piper-engine-$version.tgz" >> "$GITHUB_OUTPUT"
+
+      # npm ci also runs the build (the "prepare" script), which writes dist/
+      - name: Install and build
+        run: npm ci
+
+      - name: Check dist/
+        run: |
+          set -eu
+          for f in piper-worker.js ort-wasm-simd-threaded.mjs ort-wasm-simd-threaded.wasm \
+                   piper_phonemize.js piper_phonemize.wasm piper_phonemize.data \
+                   LICENSE THIRD_PARTY_NOTICES.md; do
+            test -s "dist/$f" || { echo "missing or empty: dist/$f"; exit 1; }
+          done
+
+      - name: Pack
+        run: |
+          npm pack
+          tar -tzf '${{ steps.vars.outputs.tarball }}'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: ${{ steps.vars.outputs.tarball }}
+          retention-days: 7
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: v${{ needs.build.outputs.version }}
+      TARBALL: ${{ needs.build.outputs.tarball }}
+    steps:
+      - name: Skip if this version is already released
+        id: check
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "$TAG is already released; bump the version in package.json to publish a new one."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@v4
+        if: steps.check.outputs.exists == 'false'
+        with:
+          name: package
+
+      - name: Publish release
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$TARBALL"
+          gh release create "$TAG" "$TARBALL" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes "\`$TARBALL\` is the npm package with a ready-built \`dist/\` (worker, ONNX Runtime and espeak-ng files).
+
+          Install: \`npm install $url\`
+
+          Licence: GPL-3.0-or-later."
+          echo "Published $TAG: $url"
